@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CG Realms: Curves & Fractals Engine</title>
+    <style>
+        /* --- CORE VARIABLES & RESET --- */
+        :root {
+            --bg-dark: #0f0c15;
+            --glass-surface: rgba(255, 255, 255, 0.03);
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --glass-highlight: rgba(255, 255, 255, 0.15);
+            --neon-accent: #00d2ff;
+            --neon-secondary: #9d00ff;
+            --text-main: #e0e0e0;
+            --text-muted: #8a8a9b;
+            --shadow-depth: 0 20px 50px rgba(0, 0, 0, 0.6);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Roboto, Helvetica, sans-serif; }
+
+        body {
+            background-color: var(--bg-dark);
+            background-image: 
+                radial-gradient(circle at 10% 20%, #1a1a2e 0%, transparent 40%),
+                radial-gradient(circle at 90% 80%, #160f22 0%, transparent 40%);
+            color: var(--text-main);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* --- REALMORPHIC UI CONTAINER --- */
+        .app-container {
+            display: grid;
+            grid-template-columns: 320px 1fr;
+            height: calc(100vh - 40px); /* Leave space for footer */
+            padding: 20px;
+            gap: 20px;
+        }
+
+        /* --- SIDEBAR PANEL --- */
+        .sidebar {
+            background: var(--glass-surface);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border);
+            border-top: 1px solid var(--glass-highlight);
+            border-radius: 24px;
+            padding: 25px;
+            display: flex;
+            flex-direction: column;
+            box-shadow: var(--shadow-depth);
+            z-index: 10;
+        }
+
+        h1 {
+            font-size: 1.4rem;
+            font-weight: 300;
+            letter-spacing: 1px;
+            margin-bottom: 5px;
+            background: linear-gradient(90deg, #fff, #aaa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        h2 {
+            font-size: 0.8rem;
+            color: var(--neon-accent);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 25px;
+        }
+
+        .control-group {
+            margin-bottom: 25px;
+        }
+
+        label {
+            display: block;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            margin-bottom: 10px;
+        }
+
+        /* --- CUSTOM SELECTORS --- */
+        select, button {
+            width: 100%;
+            padding: 12px 15px;
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid var(--glass-border);
+            color: white;
+            border-radius: 12px;
+            font-size: 0.9rem;
+            outline: none;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            margin-bottom: 10px;
+        }
+
+        select:hover, button:hover {
+            border-color: var(--neon-accent);
+            background: rgba(0, 0, 0, 0.4);
+            box-shadow: 0 0 15px rgba(0, 210, 255, 0.1);
+        }
+
+        button.active {
+            background: var(--neon-accent);
+            color: #000;
+            font-weight: 600;
+            border-color: var(--neon-accent);
+        }
+
+        .info-panel {
+            margin-top: auto;
+            font-size: 0.8rem;
+            line-height: 1.5;
+            color: var(--text-muted);
+            border-top: 1px solid var(--glass-border);
+            padding-top: 15px;
+        }
+
+        /* --- CANVAS AREA --- */
+        .canvas-wrapper {
+            position: relative;
+            background: #000;
+            border-radius: 24px;
+            overflow: hidden;
+            box-shadow: inset 0 0 50px rgba(0,0,0,0.8), var(--shadow-depth);
+            border: 1px solid var(--glass-border);
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        .overlay-ui {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(10px);
+            padding: 10px 20px;
+            border-radius: 30px;
+            border: 1px solid var(--glass-border);
+            font-size: 0.8rem;
+            pointer-events: none;
+        }
+
+        /* --- FOOTER --- */
+        footer {
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            background: rgba(0,0,0,0.2);
+            backdrop-filter: blur(5px);
+            border-top: 1px solid var(--glass-border);
+            letter-spacing: 1px;
+        }
+        
+        .accent-text { color: var(--neon-accent); }
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+        <aside class="sidebar">
+            <div>
+                <h1>Visual Algorithms</h1>
+                <h2>Realmorphic Engine</h2>
+            </div>
+
+            <div class="control-group">
+                <label>Category</label>
+                <div style="display: flex; gap: 10px;">
+                    <button id="btn-curves" class="active" onclick="setMode('curve')">Curves</button>
+                    <button id="btn-fractals" onclick="setMode('fractal')">Fractals</button>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <label>Algorithm Selection</label>
+                <select id="algo-select" onchange="changeAlgo()">
+                    </select>
+            </div>
+
+            <div class="control-group">
+                <label>Controls</label>
+                <button onclick="resetSimulation()">Reset / Regenerate</button>
+                <button onclick="toggleAnimation()" id="pause-btn">Pause Animation</button>
+            </div>
+
+            <div class="info-panel" id="description">
+                Select an algorithm to view its mathematical rendering.
+            </div>
+        </aside>
+
+        <main class="canvas-wrapper">
+            <canvas id="mainCanvas"></canvas>
+            <div class="overlay-ui">
+                Rendering: <span id="render-status" class="accent-text">Active</span>
+            </div>
+        </main>
+    </div>
+
+    <footer>
+        Designed by Prof. Rahul M. Samant &nbsp;|&nbsp; HOD-IT, NBNSTIC.
+    </footer>
+
+    <script>
+        // --- CONFIG & STATE ---
+        const canvas = document.getElementById('mainCanvas');
+        const ctx = canvas.getContext('2d', { alpha: false });
+        let width, height;
+        let animationId;
+        let isAnimating = true;
+        let frameCount = 0;
+
+        // Current State
+        let currentMode = 'curve'; // 'curve' or 'fractal'
+        let currentAlgo = 'bezier_cubic';
+
+        // Algorithm Definitions
+        const algorithms = {
+            curve: [
+                { id: 'bezier_quad', name: 'Quadratic Bézier', desc: 'A parametric curve defined by 3 points (Start, Control, End). Uses linear interpolation over time.' },
+                { id: 'bezier_cubic', name: 'Cubic Bézier', desc: 'Defined by 4 points. The standard for vector graphics. Uses nested interpolation.' },
+                { id: 'bspline', name: 'B-Spline', desc: 'A piecewise polynomial function providing local control over complex shapes.' },
+                { id: 'lissajous', name: 'Lissajous Figures', desc: 'Graphs of a system of parametric equations describing complex harmonic motion.' }
+            ],
+            fractal: [
+                { id: 'mandelbrot', name: 'Mandelbrot Set', desc: 'The set of complex numbers c for which the function f(z) = z² + c does not diverge.' },
+                { id: 'julia', name: 'Julia Set', desc: 'Related to Mandelbrot. Shows behavior of f(z) = z² + c for a fixed complex parameter c.' },
+                { id: 'koch', name: 'Koch Snowflake', desc: 'One of the earliest fractal curves. Constructed by iteratively creating equilateral triangles.' },
+                { id: 'sierpinski', name: 'Sierpinski Triangle', desc: 'A fractal with the overall shape of an equilateral triangle, subdivided recursively.' },
+                { id: 'fern', name: 'Barnsley Fern', desc: 'An IFS (Iterated Function System) fractal that mimics natural biological structures.' }
+            ]
+        };
+
+        // --- INITIALIZATION ---
+        function resize() {
+            width = canvas.width = canvas.offsetWidth;
+            height = canvas.height = canvas.offsetHeight;
+            if(!isAnimating) drawFrame(); // Redraw if paused
+        }
+        window.addEventListener('resize', resize);
+        
+        function init() {
+            populateSelect();
+            resize();
+            resetSimulation();
+            loop();
+        }
+
+        function populateSelect() {
+            const select = document.getElementById('algo-select');
+            select.innerHTML = '';
+            algorithms[currentMode].forEach(algo => {
+                const opt = document.createElement('option');
+                opt.value = algo.id;
+                opt.innerText = algo.name;
+                select.appendChild(opt);
+            });
+            // Update description
+            updateDesc();
+        }
+
+        function setMode(mode) {
+            currentMode = mode;
+            document.getElementById('btn-curves').className = mode === 'curve' ? 'active' : '';
+            document.getElementById('btn-fractals').className = mode === 'fractal' ? 'active' : '';
+            
+            // Set default algo for mode
+            currentAlgo = algorithms[mode][0].id;
+            populateSelect();
+            resetSimulation();
+        }
+
+        function changeAlgo() {
+            currentAlgo = document.getElementById('algo-select').value;
+            updateDesc();
+            resetSimulation();
+        }
+
+        function updateDesc() {
+            const algoData = algorithms[currentMode].find(a => a.id === currentAlgo);
+            document.getElementById('description').innerText = algoData ? algoData.desc : '';
+        }
+
+        function toggleAnimation() {
+            isAnimating = !isAnimating;
+            document.getElementById('pause-btn').innerText = isAnimating ? "Pause Animation" : "Resume Animation";
+            document.getElementById('render-status').innerText = isAnimating ? "Active" : "Paused";
+            if(isAnimating) loop();
+        }
+
+        // --- MATH HELPERS ---
+        function lerp(a, b, t) { return a + (b - a) * t; }
+        function map(v, n1, n2, m1, m2) { return (v - n1) * (m2 - m1) / (n2 - n1) + m1; }
+
+        // --- DATA OBJECTS ---
+        let points = []; // Control points for curves
+        let t_param = 0; // Animation time parameter
+        let fractalZoom = 1;
+        let fractalOffset = { x: 0, y: 0 };
+
+        function resetSimulation() {
+            t_param = 0;
+            frameCount = 0;
+            points = [];
+
+            // Initialize control points based on algo
+            if (currentMode === 'curve') {
+                if (currentAlgo === 'bezier_quad') {
+                    points = [{x:100, y:height/2}, {x:width/2, y:50}, {x:width-100, y:height/2}];
+                } else if (currentAlgo === 'bezier_cubic') {
+                    points = [{x:50, y:height-50}, {x:width/3, y:50}, {x:2*width/3, y:height-50}, {x:width-50, y:50}];
+                } else if (currentAlgo === 'bspline') {
+                    for(let i=0; i<6; i++) points.push({x: Math.random()*width, y: Math.random()*height});
+                }
+            } else {
+                // Fractal defaults
+                if(currentAlgo === 'mandelbrot') { fractalZoom = 200; fractalOffset = {x: width/2 - 100, y: height/2}; }
+                if(currentAlgo === 'julia') { fractalZoom = 250; fractalOffset = {x: width/2, y: height/2}; }
+                if(currentAlgo === 'fern') { points = [{x:0, y:0}]; } // Fern uses points for chaos game
+            }
+
+            // Clear canvas immediately
+            ctx.fillStyle = '#000';
+            ctx.fillRect(0, 0, width, height);
+        }
+
+        // --- RENDER LOOP ---
+        function loop() {
+            if (!isAnimating) return;
+
+            if (currentMode === 'curve') {
+                // Clear background with trail effect
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.15)'; 
+                ctx.fillRect(0, 0, width, height);
+                
+                // Animate Control Points slightly
+                const time = Date.now() * 0.001;
+                if(currentAlgo !== 'lissajous') {
+                    points.forEach((p, i) => {
+                        p.y += Math.sin(time + i) * 1; 
+                        p.x += Math.cos(time + i * 0.5) * 1;
+                    });
+                }
+                
+                drawCurves();
+            } else {
+                // Fractals often don't clear screen every frame (accumulate or scanline)
+                drawFractals();
+            }
+
+            animationId = requestAnimationFrame(loop);
+        }
+
+        // --- CURVE ALGORITHMS ---
+        function drawCurves() {
+            ctx.lineWidth = 2;
+            
+            // Draw Control Structure (Skeleton)
+            if (currentAlgo !== 'lissajous') {
+                ctx.strokeStyle = 'rgba(100, 100, 100, 0.3)';
+                ctx.beginPath();
+                ctx.moveTo(points[0].x, points[0].y);
+                for(let i=1; i<points.length; i++) ctx.lineTo(points[i].x, points[i].y);
+                ctx.stroke();
+
+                // Draw Points
+                ctx.fillStyle = '#fff';
+                points.forEach(p => {
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, 4, 0, Math.PI*2);
+                    ctx.fill();
+                });
+            }
+
+            // Draw Actual Curve
+            ctx.strokeStyle = '#00d2ff';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+
+            if (currentAlgo === 'bezier_quad') {
+                ctx.moveTo(points[0].x, points[0].y);
+                ctx.quadraticCurveTo(points[1].x, points[1].y, points[2].x, points[2].y);
+            } 
+            else if (currentAlgo === 'bezier_cubic') {
+                ctx.moveTo(points[0].x, points[0].y);
+                ctx.bezierCurveTo(points[1].x, points[1].y, points[2].x, points[2].y, points[3].x, points[3].y);
+            }
+            else if (currentAlgo === 'bspline') {
+                // Simple Catmull-Rom or Cardinal spline approximation logic for demo
+                ctx.moveTo(points[0].x, points[0].y);
+                for (let i = 0; i < points.length - 1; i++) {
+                   // midpoint interpolation for smooth B-spline look
+                   let xc = (points[i].x + points[i + 1].x) / 2;
+                   let yc = (points[i].y + points[i + 1].y) / 2;
+                   ctx.quadraticCurveTo(points[i].x, points[i].y, xc, yc);
+                }
+                ctx.lineTo(points[points.length-1].x, points[points.length-1].y);
+            }
+            else if (currentAlgo === 'lissajous') {
+                // x = A sin(at + d), y = B sin(bt)
+                ctx.beginPath();
+                const t_offset = Date.now() * 0.001;
+                for (let t = 0; t < Math.PI * 20; t += 0.05) {
+                    let x = width/2 + (width/3) * Math.sin(3 * t + t_offset);
+                    let y = height/2 + (height/3) * Math.sin(4 * t);
+                    if (t===0) ctx.moveTo(x,y);
+                    else ctx.lineTo(x,y);
+                }
+            }
+
+            ctx.stroke();
+            
+            // Glow
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = '#00d2ff';
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+        }
+
+        // --- FRACTAL ALGORITHMS ---
+        function drawFractals() {
+            
+            // 1. ITERATED FRACTALS (Scanline approach for heavy math)
+            if (currentAlgo === 'mandelbrot' || currentAlgo === 'julia') {
+                // Render 20 lines per frame to maintain FPS
+                const linesPerFrame = 20;
+                const maxIter = 50;
+                
+                // Animate zoom/pan slightly
+                const time = Date.now() * 0.0005;
+                if(currentAlgo === 'julia') {
+                    // Animate Julia constant C
+                    var cRe = Math.cos(time) * 0.7885;
+                    var cIm = Math.sin(time) * 0.7885;
+                }
+
+                const imgData = ctx.getImageData(0, 0, width, height);
+                const data = imgData.data;
+
+                // Simple render full screen optimization (low res check for demo)
+                // Note: In a real heavy app, we'd use WebGL shaders. This is a JS approximation.
+                // We will render random pixels to create a "grainy resolve" effect which is faster and looks cool.
+                
+                for(let i=0; i<5000; i++) {
+                    let px = Math.floor(Math.random() * width);
+                    let py = Math.floor(Math.random() * height);
+                    
+                    let x0 = (px - fractalOffset.x) / fractalZoom;
+                    let y0 = (py - fractalOffset.y) / fractalZoom;
+                    
+                    let a, b;
+                    if (currentAlgo === 'mandelbrot') {
+                        a = 0; b = 0;
+                    } else {
+                        a = x0; b = y0;
+                    }
+
+                    let n = 0;
+                    while (n < maxIter && (a*a + b*b) < 4) {
+                        let aa = a*a - b*b;
+                        let bb = 2*a*b;
+                        if (currentAlgo === 'mandelbrot') {
+                            a = aa + x0;
+                            b = bb + y0;
+                        } else {
+                            a = aa + cRe;
+                            b = bb + cIm;
+                        }
+                        n++;
+                    }
+
+                    // Color mapping
+                    const index = (px + py * width) * 4;
+                    if (n === maxIter) {
+                        data[index] = 0; data[index+1] = 0; data[index+2] = 0; data[index+3] = 255;
+                    } else {
+                        // Color palette based on iteration
+                        const norm = n / maxIter;
+                        data[index] = map(n, 0, maxIter, 20, 0); // R
+                        data[index+1] = map(n, 0, maxIter, 0, 255); // G
+                        data[index+2] = map(n, 0, maxIter, 50, 255); // B
+                        data[index+3] = 255;
+                    }
+                }
+                ctx.putImageData(imgData, 0, 0);
+            }
+
+            // 2. GEOMETRIC RECURSION (Koch / Sierpinski)
+            else if (currentAlgo === 'koch' || currentAlgo === 'sierpinski') {
+                ctx.fillStyle = 'rgba(0,0,0,0.3)';
+                ctx.fillRect(0,0,width,height);
+                
+                ctx.strokeStyle = '#9d00ff';
+                ctx.lineWidth = 1;
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = '#9d00ff';
+
+                const time = Date.now() * 0.0005;
+                const depth = 4; // Recursion depth
+
+                if (currentAlgo === 'koch') {
+                    // Dynamic triangle
+                    const p1 = {x: 100, y: height/2 + 100};
+                    const p2 = {x: width-100, y: height/2 + 100};
+                    // Third point of triangle
+                    const h = (p2.x - p1.x) * Math.sin(Math.PI/3);
+                    const p3 = {x: (p1.x+p2.x)/2, y: p1.y - h};
+                    
+                    // Animate a vertex slightly
+                    p3.y += Math.sin(time*2)*20;
+
+                    const drawKoch = (a, b, limit) => {
+                        if (limit === 0) {
+                            ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+                            return;
+                        }
+                        // Divide line into 3
+                        let dx = b.x - a.x, dy = b.y - a.y;
+                        let dist = Math.sqrt(dx*dx + dy*dy) / 3;
+                        let angle = Math.atan2(dy, dx);
+                        
+                        let pA = {x: a.x + dx/3, y: a.y + dy/3};
+                        let pC = {x: b.x - dx/3, y: b.y - dy/3};
+                        let pB = {
+                            x: pA.x + Math.cos(angle - Math.PI/3) * dist,
+                            y: pA.y + Math.sin(angle - Math.PI/3) * dist
+                        };
+
+                        drawKoch(a, pA, limit-1);
+                        drawKoch(pA, pB, limit-1);
+                        drawKoch(pB, pC, limit-1);
+                        drawKoch(pC, b, limit-1);
+                    };
+
+                    drawKoch(p1, p3, depth);
+                    drawKoch(p3, p2, depth);
+                    drawKoch(p2, p1, depth);
+                }
+                else if (currentAlgo === 'sierpinski') {
+                    const drawTri = (x, y, size, limit) => {
+                        if (limit === 0) {
+                            ctx.strokeRect(x, y, 1, 1); // Optimization: pixels at bottom
+                            return;
+                        }
+                        if (size < 10) {
+                             ctx.beginPath();
+                             ctx.moveTo(x, y);
+                             ctx.lineTo(x + size, y);
+                             ctx.lineTo(x + size/2, y - size * 0.866);
+                             ctx.closePath();
+                             ctx.stroke();
+                             return;
+                        }
+                        
+                        const h = size * 0.866;
+                        // Draw 3 smaller triangles
+                        drawTri(x, y, size/2, limit-1);
+                        drawTri(x + size/2, y, size/2, limit-1);
+                        drawTri(x + size/4, y - h/2, size/2, limit-1);
+                    };
+                    
+                    // Animate rotation
+                    ctx.save();
+                    ctx.translate(width/2, height/2);
+                    ctx.rotate(Math.sin(time)*0.2);
+                    ctx.translate(-width/2, -height/2);
+                    drawTri(width/2 - 200, height/2 + 150, 400, 6);
+                    ctx.restore();
+                }
+            }
+
+            // 3. CHAOS GAME (Barnsley Fern)
+            else if (currentAlgo === 'fern') {
+                // Don't clear screen, let it accumulate
+                if (frameCount === 0) {
+                     ctx.fillStyle = '#000'; 
+                     ctx.fillRect(0,0,width,height);
+                     // Set initial point
+                     points[0] = {x:0, y:0};
+                }
+                
+                ctx.fillStyle = '#0f0';
+                
+                // Draw 100 points per frame
+                let x = points[0].x;
+                let y = points[0].y;
+
+                for(let i=0; i<100; i++) {
+                    let nextX, nextY;
+                    let r = Math.random();
+                    if (r < 0.01) {
+                        nextX = 0; nextY = 0.16 * y;
+                    } else if (r < 0.86) {
+                        nextX = 0.85 * x + 0.04 * y; nextY = -0.04 * x + 0.85 * y + 1.6;
+                    } else if (r < 0.93) {
+                        nextX = 0.2 * x - 0.26 * y; nextY = 0.23 * x + 0.22 * y + 1.6;
+                    } else {
+                        nextX = -0.15 * x + 0.28 * y; nextY = 0.26 * x + 0.24 * y + 0.44;
+                    }
+                    x = nextX; y = nextY;
+                    
+                    // Map to canvas
+                    let plotX = map(x, -2.1820, 2.6558, width/2 - 100, width/2 + 100);
+                    let plotY = map(y, 0, 9.9983, height, 0);
+                    
+                    ctx.fillRect(plotX, plotY, 1, 1);
+                }
+                points[0] = {x, y};
+                frameCount++;
+            }
+        }
+
+        // Boot
+        init();
+
+    </script>
+</body>
+</html>
